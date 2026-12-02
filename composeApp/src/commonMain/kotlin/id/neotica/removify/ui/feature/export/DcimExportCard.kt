@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.neotica.removify.domain.model.DcimExportReport
 import id.neotica.removify.platform.isDcimExportSupported
-import id.neotica.removify.platform.rememberDcimDeleteLauncher
+import id.neotica.removify.platform.rememberMediaDeleteLauncher
 import id.neotica.removify.platform.rememberDcimFolderPicker
 import id.neotica.removify.platform.rememberMediaPermissionRequester
 import id.neotica.removify.ui.components.ButtonBasic
@@ -46,7 +46,7 @@ fun DcimExportCard() {
 private fun DcimExportCardContent(viewModel: DcimExportViewModel) {
     val state by viewModel.state.collectAsState()
     val folderPicker = rememberDcimFolderPicker(viewModel::onDestinationPicked)
-    val deleteLauncher = rememberDcimDeleteLauncher(viewModel::onDeleteRequestResult)
+    val deleteLauncher = rememberMediaDeleteLauncher(viewModel::onDeleteRequestResult)
     val permissionRequester = rememberMediaPermissionRequester(viewModel::onPermissionResult)
 
     LaunchedEffect(state.awaitingDeleteApproval, state.pendingDeleteUris) {

@@ -12,4 +12,7 @@ data class TrashEntry(
     val sizeBytes: Long,
     val trashedAtEpochMs: Long,
     val sessionId: String,
+    val originalRelativePath: String? = null,
+    val mimeType: String? = null,
+    val treeUri: String? = null,
 )

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.neotica.removify.domain.model.SwipeDecision
 import id.neotica.removify.platform.installPlatformKeyDispatcher
+import id.neotica.removify.platform.rememberMediaDeleteLauncher
 import id.neotica.removify.platform.isTrashCommitSupported
 import id.neotica.removify.ui.components.ButtonBasic
 import id.neotica.removify.ui.components.DarkBackground
@@ -55,9 +56,16 @@ fun SwipeDeckView(
     viewModel: SwipeDeckViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val trashDeleteLauncher = rememberMediaDeleteLauncher(viewModel::onTrashApprovalResult)
 
     LaunchedEffect(state.isCompleted) {
         if (state.isCompleted) onFinish()
+    }
+
+    LaunchedEffect(state.awaitingTrashApproval, state.pendingTrashUris) {
+        if (state.awaitingTrashApproval && state.pendingTrashUris.isNotEmpty()) {
+            trashDeleteLauncher(state.pendingTrashUris)
+        }
     }
 
     DisposableEffect(Unit) {

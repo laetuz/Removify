@@ -15,5 +15,7 @@ data class SwipeDeckUiState(
     val isCompleted: Boolean = false,
     val showFinishDialog: Boolean = false,
     val isCommitting: Boolean = false,
+    val awaitingTrashApproval: Boolean = false,
+    val pendingTrashUris: List<String> = emptyList(),
     val errorMessage: String? = null,
 )

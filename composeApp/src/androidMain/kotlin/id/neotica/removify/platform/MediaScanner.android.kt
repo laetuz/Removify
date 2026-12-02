@@ -1,5 +1,6 @@
 package id.neotica.removify.platform
 
+import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import id.neotica.removify.domain.model.MediaItem
@@ -40,17 +41,18 @@ private fun scanDocumentTree(
         ?: error("Folder is not accessible. Choose it again.")
 
     val results = mutableListOf<MediaItem>()
-    val queue = ArrayDeque<DocumentFile>()
-    queue.add(root)
+    val queue = ArrayDeque<Pair<DocumentFile, String>>()
+    queue.add(root to "")
 
     while (queue.isNotEmpty()) {
-        val document = queue.removeFirst()
+        val (document, relativePath) = queue.removeFirst()
 
         if (document.isDirectory) {
             document.listFiles().forEach { child ->
                 val name = child.name
                 if (name != null && !name.startsWith(".")) {
-                    queue.add(child)
+                    val childPath = if (relativePath.isEmpty()) name else "$relativePath/$name"
+                    queue.add(child to childPath)
                 }
             }
             continue
@@ -71,6 +73,9 @@ private fun scanDocumentTree(
             dateTakenEpochMs = document.lastModified(),
             durationMs = null,
             bucket = document.parentFile?.name,
+            mimeType = document.type,
+            relativePath = relativePath.substringBeforeLast('/', missingDelimiterValue = ""),
+            treeUri = treeUri,
         )
     }
 

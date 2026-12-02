@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.neotica.removify.data.SessionSnapshotRepository
 import id.neotica.removify.domain.model.SessionSnapshot
+import id.neotica.removify.domain.model.StagedTrashMove
 import id.neotica.removify.domain.model.SwipeDecision
+import id.neotica.removify.domain.model.TrashMoveResult
 import id.neotica.removify.domain.repository.TrashRepository
 import id.neotica.removify.domain.service.DeckEngine
+import id.neotica.removify.platform.isTrashDeleteApprovalRequired
 import id.neotica.removify.platform.nowEpochMs
 import id.neotica.removify.session.SessionStore
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +44,7 @@ class SwipeDeckViewModel(
     private val snapshotScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val snapshotMutex = Mutex()
     private var pendingSnapshotSave: Job? = null
+    private var stagedMove: StagedTrashMove? = null
 
     private val _state = MutableStateFlow(SwipeDeckUiState())
     val state: StateFlow<SwipeDeckUiState> = _state.asStateFlow()
@@ -93,20 +97,116 @@ class SwipeDeckViewModel(
             val trashed = engine.trashItems()
             val sessionId = "s-${nowEpochMs()}-${Random.nextInt(1000, 10000)}"
 
-            trashRepository.moveToTrash(trashed, sessionId)
-                .onSuccess {
-                    sessionStore.setResult(engine.decisionsMap, engine.summary())
-                    clearSnapshot()
-                    _state.update { it.copy(isCommitting = false, isCompleted = true) }
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(
-                            isCommitting = false,
-                            errorMessage = error.message ?: "Failed to move items to Trash",
-                        )
+            if (isTrashDeleteApprovalRequired) {
+                trashRepository.stageMove(trashed, sessionId)
+                    .onSuccess { staged ->
+                        if (staged.movedCount == 0) {
+                            _state.update {
+                                it.copy(
+                                    isCommitting = false,
+                                    errorMessage = "Could not prepare items for Trash",
+                                )
+                            }
+                            return@onSuccess
+                        }
+
+                        stagedMove = staged
+                        if (staged.requiresApproval) {
+                            _state.update {
+                                it.copy(
+                                    isCommitting = false,
+                                    awaitingTrashApproval = true,
+                                    pendingTrashUris = staged.deleteRequestUris,
+                                )
+                            }
+                        } else {
+                            finishStagedMove(staged)
+                        }
                     }
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(
+                                isCommitting = false,
+                                errorMessage = error.message ?: "Failed to prepare Trash",
+                            )
+                        }
+                    }
+            } else {
+                trashRepository.moveToTrash(trashed, sessionId)
+                    .onSuccess { result -> completeWithResult(result) }
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(
+                                isCommitting = false,
+                                errorMessage = error.message ?: "Failed to move items to Trash",
+                            )
+                        }
+                    }
+            }
+        }
+    }
+
+    fun onTrashApprovalResult(approved: Boolean) {
+        val staged = stagedMove ?: return
+
+        if (approved) {
+            finishStagedMove(staged)
+        } else {
+            viewModelScope.launch {
+                trashRepository.cancelStagedMove(staged)
+                stagedMove = null
+                _state.update {
+                    it.copy(
+                        isCommitting = false,
+                        awaitingTrashApproval = false,
+                        pendingTrashUris = emptyList(),
+                        errorMessage = "Delete wasn't approved. Nothing was moved.",
+                    )
                 }
+            }
+        }
+    }
+
+    private fun finishStagedMove(staged: StagedTrashMove) {
+        _state.update {
+            it.copy(
+                isCommitting = true,
+                awaitingTrashApproval = false,
+                pendingTrashUris = emptyList(),
+            )
+        }
+
+        viewModelScope.launch {
+            val result = trashRepository.commitStagedMove(staged).getOrElse { error ->
+                stagedMove = null
+                _state.update {
+                    it.copy(
+                        isCommitting = false,
+                        errorMessage = error.message ?: "Failed to move items to Trash",
+                    )
+                }
+                return@launch
+            }
+
+            stagedMove = null
+            completeWithResult(result)
+        }
+    }
+
+    private fun completeWithResult(result: TrashMoveResult) {
+        val summary = engine.summary().copy(
+            trashCount = result.movedCount,
+            trashBytes = result.bytes,
+        )
+        sessionStore.setResult(engine.decisionsMap, summary)
+        clearSnapshot()
+        _state.update {
+            it.copy(
+                isCommitting = false,
+                awaitingTrashApproval = false,
+                pendingTrashUris = emptyList(),
+                isCompleted = true,
+            )
         }
     }
 

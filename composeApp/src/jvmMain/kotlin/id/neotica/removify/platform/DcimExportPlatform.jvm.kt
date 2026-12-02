@@ -8,9 +8,6 @@ actual val isDcimExportSupported: Boolean = false
 actual fun rememberDcimFolderPicker(onPicked: (String) -> Unit): () -> Unit = {}
 
 @Composable
-actual fun rememberDcimDeleteLauncher(onResult: (Boolean) -> Unit): (List<String>) -> Unit = { _ -> }
-
-@Composable
 actual fun rememberMediaPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit = {}
 
 actual fun savedDcimDestinationUri(): String? = null

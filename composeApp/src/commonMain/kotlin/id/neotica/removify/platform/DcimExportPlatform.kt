@@ -8,9 +8,6 @@ expect val isDcimExportSupported: Boolean
 expect fun rememberDcimFolderPicker(onPicked: (String) -> Unit): () -> Unit
 
 @Composable
-expect fun rememberDcimDeleteLauncher(onResult: (Boolean) -> Unit): (List<String>) -> Unit
-
-@Composable
 expect fun rememberMediaPermissionRequester(onResult: (Boolean) -> Unit): () -> Unit
 
 expect fun savedDcimDestinationUri(): String?

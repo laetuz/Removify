@@ -14,4 +14,7 @@ data class MediaItem(
     val dateTakenEpochMs: Long,
     val durationMs: Long? = null,
     val bucket: String? = null,
+    val mimeType: String? = null,
+    val relativePath: String? = null,
+    val treeUri: String? = null,
 )

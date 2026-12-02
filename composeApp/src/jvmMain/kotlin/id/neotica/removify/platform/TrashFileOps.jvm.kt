@@ -2,6 +2,7 @@ package id.neotica.removify.platform
 
 import id.neotica.removify.data.local.DesktopTrashStore
 import id.neotica.removify.domain.model.MediaItem
+import id.neotica.removify.domain.model.StagedTrashMove
 import id.neotica.removify.domain.model.TrashEntry
 import id.neotica.removify.domain.model.TrashMoveResult
 import java.io.File
@@ -16,6 +17,21 @@ actual suspend fun moveToTrash(
 ): Result<TrashMoveResult> = withContext(Dispatchers.IO) {
     store.moveToTrash(items, sessionId)
 }
+
+actual suspend fun stageTrashMove(
+    items: List<MediaItem>,
+    sessionId: String,
+): Result<StagedTrashMove> = Result.failure(
+    UnsupportedOperationException("Staged trash moves are Android-only"),
+)
+
+actual suspend fun commitStagedTrashMove(
+    staged: StagedTrashMove,
+): Result<TrashMoveResult> = Result.failure(
+    UnsupportedOperationException("Staged trash moves are Android-only"),
+)
+
+actual suspend fun cancelStagedTrashMove(staged: StagedTrashMove) = Unit
 
 actual suspend fun listTrashEntries(): Result<List<TrashEntry>> = withContext(Dispatchers.IO) {
     store.listEntries()
